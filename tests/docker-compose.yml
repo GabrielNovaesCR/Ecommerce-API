@@ -1,0 +1,11 @@
+version: '3.8'
+
+services:
+  api:
+    build: .
+    container_name: nexus_store_api
+    ports:
+      - "8000:8000"  # Mapeia a porta 8000 do container para a 8000 do seu PC
+    volumes:
+      - .:/app       # Cria um espelho: o que você edita no PC muda no container
+    restart: always

@@ -4,9 +4,10 @@ from sqlalchemy.orm import Session
 from typing import List
 from . import models, schemas, database
 
+# Cria todas as tabelas (Produtos, Clientes, Vendas)
 models.Base.metadata.create_all(bind=database.engine)
 
-app = FastAPI(title="Minha Loja API")
+app = FastAPI(title="Nexus Store API")
 
 app.add_middleware(
     CORSMiddleware,
@@ -16,8 +17,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+def get_db():
+    db = database.SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+# --- ROTAS DE PRODUTOS (Já existentes) ---
 @app.post("/products/", response_model=schemas.ProductResponse)
-def create_product(product: schemas.ProductCreate, db: Session = Depends(database.get_db)):
+def create_product(product: schemas.ProductCreate, db: Session = Depends(get_db)):
     db_product = models.Product(**product.dict())
     db.add(db_product)
     db.commit()
@@ -25,23 +34,36 @@ def create_product(product: schemas.ProductCreate, db: Session = Depends(databas
     return db_product
 
 @app.get("/products/", response_model=List[schemas.ProductResponse])
-def read_products(skip: int = 0, limit: int = 100, db: Session = Depends(database.get_db)):
-    products = db.query(models.Product).offset(skip).limit(limit).all()
-    return products
+def read_products(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+    return db.query(models.Product).offset(skip).limit(limit).all()
 
-@app.get("/products/{product_id}", response_model=schemas.ProductResponse)
-def read_product(product_id: int, db: Session = Depends(database.get_db)):
-    product = db.query(models.Product).filter(models.Product.id == product_id).first()
-    if product is None:
-        raise HTTPException(status_code=404, detail="Produto não encontrado")
-    return product
-
-@app.delete("/products/{product_id}")
-def delete_product(product_id: int, db: Session = Depends(database.get_db)):
-    product = db.query(models.Product).filter(models.Product.id == product_id).first()
-    if product is None:
-        raise HTTPException(status_code=404, detail="Produto não encontrado")
-    
-    db.delete(product)
+# --- ROTAS DE CLIENTES (Novas) ---
+@app.post("/clients/", response_model=schemas.ClientResponse)
+def create_client(client: schemas.ClientCreate, db: Session = Depends(get_db)):
+    db_client = models.Client(**client.dict())
+    db.add(db_client)
     db.commit()
-    return {"detail": "Produto deletado com sucesso"}
+    db.refresh(db_client)
+    return db_client
+
+@app.get("/clients/", response_model=List[schemas.ClientResponse])
+def read_clients(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+    return db.query(models.Client).offset(skip).limit(limit).all()
+
+# --- ROTAS DE VENDAS (Novas) ---
+@app.post("/sales/", response_model=schemas.SaleResponse)
+def create_sale(sale: schemas.SaleCreate, db: Session = Depends(get_db)):
+    # Verifica se cliente existe
+    client = db.query(models.Client).filter(models.Client.id == sale.client_id).first()
+    if not client:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado")
+    
+    db_sale = models.Sale(**sale.dict())
+    db.add(db_sale)
+    db.commit()
+    db.refresh(db_sale)
+    return db_sale
+
+@app.get("/sales/", response_model=List[schemas.SaleResponse])
+def read_sales(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+    return db.query(models.Sale).offset(skip).limit(limit).all()
