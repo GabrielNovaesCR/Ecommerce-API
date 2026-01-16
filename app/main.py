@@ -4,7 +4,6 @@ from sqlalchemy.orm import Session
 from typing import List
 from . import models, schemas, database
 
-# Cria todas as tabelas (Produtos, Clientes, Vendas)
 models.Base.metadata.create_all(bind=database.engine)
 
 app = FastAPI(title="Nexus Store API")
@@ -24,7 +23,6 @@ def get_db():
     finally:
         db.close()
 
-# --- ROTAS DE PRODUTOS (Já existentes) ---
 @app.post("/products/", response_model=schemas.ProductResponse)
 def create_product(product: schemas.ProductCreate, db: Session = Depends(get_db)):
     db_product = models.Product(**product.dict())
